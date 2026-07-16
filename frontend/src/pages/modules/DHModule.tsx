@@ -177,8 +177,8 @@ const DHModule = () => {
 
         {/* Network Visualization */}
         <div className="lg:col-span-3 flex flex-col gap-4">
-          <div className={`glass-card p-5 min-h-[340px] relative overflow-hidden flex flex-col border transition-all ${
-            isCompromised ? 'border-red-500/30 animate-glow-red' : 'border-white/5'
+          <div className={`glass-card p-5 min-h-[340px] relative overflow-hidden flex flex-col transition-all ${
+            isCompromised ? 'bg-red-500/5' : ''
           }`}>
             {/* Status badge */}
             {data && (
@@ -196,20 +196,20 @@ const DHModule = () => {
               {/* Alice */}
               <div className="flex flex-col items-center w-36 z-10">
                 <motion.div
-                  animate={data ? { boxShadow: ['0 0 15px rgba(59,130,246,0.3)', '0 0 30px rgba(59,130,246,0.5)', '0 0 15px rgba(59,130,246,0.3)'] } : {}}
-                  transition={{ repeat: Infinity, duration: 2 }}
-                  className="w-16 h-16 rounded-full bg-blue-500/10 border-2 border-blue-500 flex items-center justify-center"
+                  animate={data ? { y: [0, -4, 0] } : {}}
+                  transition={{ repeat: Infinity, duration: 2, ease: "easeInOut" }}
+                  className="w-16 h-16 rounded-full bg-white border-2 border-black shadow-[4px_4px_0px_#111111] flex items-center justify-center text-blue-600"
                 >
-                  <User size={28} className="text-blue-500" />
+                  <User size={28} />
                 </motion.div>
-                <h4 className="font-bold text-blue-400 mt-3 mb-2">Alice</h4>
-                <div className="w-full p-2.5 bg-black/30 border border-blue-500/20 rounded-xl text-[11px] font-mono space-y-1">
-                  <div className="text-gray-500">a = <span className="text-blue-400 font-bold">{a}</span></div>
-                  {data && <div>A = <span className="text-white">{data.normal.A_public}</span></div>}
+                <h4 className="font-bold text-blue-700 mt-3 mb-2">Alice</h4>
+                <div className="w-full p-2.5 bg-white border-2 border-black shadow-[4px_4px_0px_#111111] rounded-xl text-[11px] font-mono space-y-1">
+                  <div className="text-gray-500">a = <span className="text-blue-600 font-bold">{a}</span></div>
+                  {data && <div>A = <span className="font-bold text-black">{data.normal.A_public}</span></div>}
                   {data && step >= 4 && (
-                    <div className={`pt-1 mt-1 border-t border-white/10 font-bold ${isCompromised ? 'text-red-400' : 'text-cyber-green'}`}>
+                    <div className={`pt-1 mt-1 border-t border-black/10 font-bold ${isCompromised ? 'text-red-600' : 'text-green-700'}`}>
                       Secret = {isCompromised ? data.mitm.Alice_computed_secret : data.normal.shared_secret}
-                      {isCompromised && <div className="text-[9px] text-red-400 font-normal">← Shared with Eve!</div>}
+                      {isCompromised && <div className="text-[9px] text-red-500 font-normal mt-0.5">← Shared with Eve!</div>}
                     </div>
                   )}
                 </div>
@@ -222,8 +222,8 @@ const DHModule = () => {
                     {/* Alice → Bob line */}
                     <svg className="absolute inset-0 w-full h-full" style={{ zIndex: 0 }}>
                       <line x1="20%" y1="50%" x2="80%" y2="50%"
-                        stroke={isCompromised ? 'rgba(239,68,68,0.2)' : 'rgba(0,240,255,0.15)'}
-                        strokeWidth="1.5" strokeDasharray="6,4" />
+                        stroke={isCompromised ? '#ef4444' : '#111111'}
+                        strokeWidth="2" strokeDasharray="8,6" />
                     </svg>
 
                     {/* Animated packets */}
@@ -232,12 +232,12 @@ const DHModule = () => {
                         <motion.div
                           initial={{ left: '20%' }} animate={{ left: '75%' }}
                           transition={{ duration: 2, delay: 0 }}
-                          className="absolute top-[40%] px-2 py-1 bg-blue-500/30 border border-blue-500 rounded text-[10px] font-mono text-blue-300 z-20"
+                          className="absolute top-[40%] px-2 py-1 bg-white border-2 border-black shadow-[2px_2px_0px_#111111] rounded text-[10px] font-mono font-bold text-blue-700 z-20"
                         >A={data.normal.A_public}</motion.div>
                         <motion.div
                           initial={{ right: '20%' }} animate={{ right: '75%' }}
                           transition={{ duration: 2, delay: 0.5 }}
-                          className="absolute top-[58%] px-2 py-1 bg-green-500/30 border border-green-500 rounded text-[10px] font-mono text-green-300 z-20"
+                          className="absolute top-[58%] px-2 py-1 bg-white border-2 border-black shadow-[2px_2px_0px_#111111] rounded text-[10px] font-mono font-bold text-green-700 z-20"
                         >B={data.normal.B_public}</motion.div>
                       </>
                     )}
@@ -246,12 +246,12 @@ const DHModule = () => {
                         <motion.div
                           initial={{ left: '20%' }} animate={{ left: '45%' }}
                           transition={{ duration: 1.5, repeat: Infinity, repeatDelay: 1 }}
-                          className="absolute top-[35%] px-2 py-1 bg-blue-500/30 border border-blue-500 rounded text-[10px] font-mono text-blue-300 z-20"
+                          className="absolute top-[35%] px-2 py-1 bg-white border-2 border-black shadow-[2px_2px_0px_#111111] rounded text-[10px] font-mono font-bold text-blue-700 z-20"
                         >A={data.normal.A_public}</motion.div>
                         <motion.div
                           initial={{ right: '20%' }} animate={{ right: '45%' }}
                           transition={{ duration: 1.5, repeat: Infinity, repeatDelay: 1 }}
-                          className="absolute top-[60%] px-2 py-1 bg-green-500/30 border border-green-500 rounded text-[10px] font-mono text-green-300 z-20"
+                          className="absolute top-[60%] px-2 py-1 bg-white border-2 border-black shadow-[2px_2px_0px_#111111] rounded text-[10px] font-mono font-bold text-green-700 z-20"
                         >B={data.normal.B_public}</motion.div>
                         
                         {step >= 2 && (
@@ -259,12 +259,12 @@ const DHModule = () => {
                             <motion.div
                               initial={{ left: '45%' }} animate={{ left: '20%' }}
                               transition={{ duration: 1.5, repeat: Infinity, repeatDelay: 1 }}
-                              className="absolute top-[45%] px-2 py-1 bg-red-500/30 border border-red-500 rounded text-[10px] font-mono text-red-300 z-20"
+                              className="absolute top-[45%] px-2 py-1 bg-white border-2 border-black shadow-[2px_2px_0px_#111111] rounded text-[10px] font-mono font-bold text-red-600 z-20"
                             >E={data.mitm.Eve_public}</motion.div>
                             <motion.div
                               initial={{ right: '45%' }} animate={{ right: '20%' }}
                               transition={{ duration: 1.5, repeat: Infinity, repeatDelay: 1 }}
-                              className="absolute top-[45%] px-2 py-1 bg-red-500/30 border border-red-500 rounded text-[10px] font-mono text-red-300 z-20"
+                              className="absolute top-[45%] px-2 py-1 bg-white border-2 border-black shadow-[2px_2px_0px_#111111] rounded text-[10px] font-mono font-bold text-red-600 z-20"
                             >E={data.mitm.Eve_public}</motion.div>
                           </>
                         )}
@@ -284,19 +284,19 @@ const DHModule = () => {
                     className="flex flex-col items-center w-36 z-20 absolute left-1/2 -translate-x-1/2 top-4"
                   >
                     <motion.div
-                      animate={{ boxShadow: ['0 0 20px rgba(239,68,68,0.4)', '0 0 40px rgba(239,68,68,0.7)', '0 0 20px rgba(239,68,68,0.4)'] }}
-                      transition={{ repeat: Infinity, duration: 1.5 }}
-                      className="w-16 h-16 rounded-xl bg-red-500/15 border-2 border-red-500 flex items-center justify-center"
+                      animate={{ y: [0, -4, 0] }}
+                      transition={{ repeat: Infinity, duration: 1.5, ease: "easeInOut" }}
+                      className="w-16 h-16 rounded-xl bg-white border-2 border-black shadow-[4px_4px_0px_#111111] flex items-center justify-center text-red-600"
                     >
-                      <Eye size={28} className="text-red-500" />
+                      <Eye size={28} />
                     </motion.div>
-                    <h4 className="font-bold text-red-500 mt-2 mb-2 text-sm">Eve (MITM)</h4>
+                    <h4 className="font-bold text-red-600 mt-2 mb-2 text-sm">Eve (MITM)</h4>
                     {data && (
-                      <div className="w-full p-2 bg-black/40 border border-red-500/30 rounded-xl text-[10px] font-mono space-y-1">
-                        <div className="text-gray-500">e = <span className="text-red-400 font-bold">4</span></div>
-                        <div>E = <span className="text-white">{data.mitm.Eve_public}</span></div>
+                      <div className="w-full p-2 bg-white border-2 border-black shadow-[4px_4px_0px_#111111] rounded-xl text-[10px] font-mono space-y-1">
+                        <div className="text-gray-500">e = <span className="text-red-500 font-bold">4</span></div>
+                        <div>E = <span className="font-bold text-black">{data.mitm.Eve_public}</span></div>
                         {step >= 4 && (
-                          <div className="pt-1 border-t border-red-500/20 text-red-400 space-y-0.5">
+                          <div className="pt-1 border-t border-black/10 text-red-600 font-bold space-y-0.5">
                             <div>K_Alice = {data.mitm.Eve_computed_secret_with_Alice}</div>
                             <div>K_Bob = {data.mitm.Eve_computed_secret_with_Bob}</div>
                           </div>
@@ -310,20 +310,20 @@ const DHModule = () => {
               {/* Bob */}
               <div className="flex flex-col items-center w-36 z-10">
                 <motion.div
-                  animate={data ? { boxShadow: ['0 0 15px rgba(34,197,94,0.3)', '0 0 30px rgba(34,197,94,0.5)', '0 0 15px rgba(34,197,94,0.3)'] } : {}}
-                  transition={{ repeat: Infinity, duration: 2, delay: 0.5 }}
-                  className="w-16 h-16 rounded-full bg-green-500/10 border-2 border-green-500 flex items-center justify-center"
+                  animate={data ? { y: [0, -4, 0] } : {}}
+                  transition={{ repeat: Infinity, duration: 2, delay: 0.5, ease: "easeInOut" }}
+                  className="w-16 h-16 rounded-full bg-white border-2 border-black shadow-[4px_4px_0px_#111111] flex items-center justify-center text-green-600"
                 >
-                  <User size={28} className="text-green-500" />
+                  <User size={28} />
                 </motion.div>
-                <h4 className="font-bold text-green-400 mt-3 mb-2">Bob</h4>
-                <div className="w-full p-2.5 bg-black/30 border border-green-500/20 rounded-xl text-[11px] font-mono space-y-1">
-                  <div className="text-gray-500">b = <span className="text-green-400 font-bold">{b}</span></div>
-                  {data && <div>B = <span className="text-white">{data.normal.B_public}</span></div>}
+                <h4 className="font-bold text-green-700 mt-3 mb-2">Bob</h4>
+                <div className="w-full p-2.5 bg-white border-2 border-black shadow-[4px_4px_0px_#111111] rounded-xl text-[11px] font-mono space-y-1">
+                  <div className="text-gray-500">b = <span className="text-green-600 font-bold">{b}</span></div>
+                  {data && <div>B = <span className="font-bold text-black">{data.normal.B_public}</span></div>}
                   {data && step >= 4 && (
-                    <div className={`pt-1 mt-1 border-t border-white/10 font-bold ${isCompromised ? 'text-red-400' : 'text-cyber-green'}`}>
+                    <div className={`pt-1 mt-1 border-t border-black/10 font-bold ${isCompromised ? 'text-red-600' : 'text-green-700'}`}>
                       Secret = {isCompromised ? data.mitm.Bob_computed_secret : data.normal.shared_secret}
-                      {isCompromised && <div className="text-[9px] text-red-400 font-normal">← Shared with Eve!</div>}
+                      {isCompromised && <div className="text-[9px] text-red-500 font-normal mt-0.5">← Shared with Eve!</div>}
                     </div>
                   )}
                 </div>

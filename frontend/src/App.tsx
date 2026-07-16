@@ -11,7 +11,7 @@ import SystemValidation from './pages/SystemValidation';
 function App() {
   return (
     <Router>
-      <div className="min-h-screen bg-cyber-dark text-white font-sans overflow-x-hidden selection:bg-cyber-blue selection:text-black">
+      <div className="min-h-screen font-sans overflow-x-hidden">
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/" element={<DashboardLayout />}>

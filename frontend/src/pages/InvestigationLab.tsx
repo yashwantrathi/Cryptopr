@@ -5,7 +5,7 @@ import {
   RotateCcw, AlertTriangle, ExternalLink,
   FileSearch, Activity, Hash, Binary, Layers,
   ClipboardCopy, FlaskConical, ChevronDown, Sparkles,
-  ChevronRight, Key, BarChart2, Info
+  ChevronRight, Key, BarChart2, Info, Shuffle, TrendingDown, CheckCircle, XCircle, MinusCircle
 } from 'lucide-react';
 
 import axios from 'axios';
@@ -62,6 +62,8 @@ interface InvestigationResult {
   caesar_shift: number;
   caesar_chi_score: number;
   caesar_plaintext: string;
+  all_shift_chis: number[];
+  top_bigrams: { bigram: string; count: number }[];
   cipher_scores: Record<string, number>;
   reasoning: string[];
   all_reasonings: Record<string, string[]>;
@@ -79,6 +81,7 @@ const CIPHER_META: Record<string, { label: string; color: string; icon: React.Re
   playfair:      { label: 'Playfair Cipher',          color: '#bc13fe', icon: <Layers size={13} /> },
   hill:          { label: 'Hill Cipher',              color: '#3b82f6', icon: <Binary size={13} /> },
   vigenere:      { label: 'Vigenère Cipher',          color: '#facc15', icon: <Activity size={13} /> },
+  transposition: { label: 'Transposition Cipher',     color: '#f97316', icon: <Shuffle size={13} /> },
   unknown:       { label: 'Unknown / Unclassified',   color: '#6b7280', icon: <AlertTriangle size={13} /> },
 };
 
@@ -105,28 +108,24 @@ const SAMPLES = [
   {
     label: 'Caesar',
     color: '#00f0ff',
-    // "ATTACKATDAWN" encrypted with shift 13 — IC=0.136, chi=32.7, drop=0.078
     text: 'NGGNPXNGQNJA',
     desc: 'Shift 13'
   },
   {
     label: 'Vigenère',
     color: '#facc15',
-    // "SENDREINFORCEMENTSTOTHEFRONTLINE" encrypted with key LEMON — IC=0.040
     text: 'DIZREPMZTBCGQARYXEHBELQTEZRFZVYI',
     desc: 'Key: LEMON'
   },
   {
     label: 'Playfair',
     color: '#bc13fe',
-    // Standard Playfair sample — even length, no J, IC=0.055
     text: 'BMODZBXDNABEKUDMUIXMMOUVIF',
     desc: 'Key: PLAYFAIR'
   },
   {
     label: 'Mono',
     color: '#00ff41',
-    // Monoalphabetic substitution — IC=0.084, high chi, no clear shift
     text: 'YTOZEKTRTPOGXRJTBTOEYEXEKTOXREKTROMQEESTGPTSZ',
     desc: 'Substitution'
   },
@@ -135,6 +134,13 @@ const SAMPLES = [
     color: '#3b82f6',
     text: 'LNSHDLEWMTRW',
     desc: '2×2 matrix'
+  },
+  {
+    label: 'Rail Fence',
+    color: '#f97316',
+    // "WEAREDISCOVEREDFLEEATONCE" railed with 3 rails
+    text: 'WECRLTEERDSOEEFEAABORADICVNE',
+    desc: '3 rails'
   },
 ];
 
@@ -300,6 +306,148 @@ const CaesarCandidatesTable = ({ candidates }: { candidates: any[] }) => (
   </div>
 );
 
+// ── Chi-shift Heatmap ──────────────────────────────────────────────────────────
+const ChiHeatmap = ({ chis, bestShift }: { chis: number[]; bestShift: number }) => {
+  if (!chis || chis.length === 0) return null;
+  const max = Math.max(...chis);
+  const min = Math.min(...chis);
+  const range = max - min || 1;
+  return (
+    <div>
+      <div className="flex items-end gap-[2px] h-16">
+        {chis.map((v, i) => {
+          const isWinner = i === bestShift;
+          const heightPct = 10 + ((max - v) / range) * 90; // invert: lower chi = taller bar
+          return (
+            <motion.div
+              key={i}
+              className="flex-1 flex flex-col items-center gap-0"
+              title={`Shift ${i}: χ²=${v}`}
+            >
+              <motion.div
+                initial={{ scaleY: 0 }}
+                animate={{ scaleY: 1 }}
+                transition={{ duration: 0.4, delay: i * 0.015 }}
+                style={{
+                  transformOrigin: 'bottom',
+                  height: `${heightPct}%`,
+                  background: isWinner
+                    ? '#00ff41'
+                    : v < 60
+                    ? 'rgba(0,240,255,0.4)'
+                    : 'rgba(239,68,68,0.25)',
+                  borderRadius: '2px 2px 0 0',
+                  width: '100%',
+                  boxShadow: isWinner ? '0 0 8px #00ff41' : 'none',
+                }}
+              />
+            </motion.div>
+          );
+        })}
+      </div>
+      <div className="flex justify-between text-[7px] font-mono text-gray-700 mt-1">
+        {Array.from({ length: 26 }, (_, i) => (
+          <span key={i} style={{ color: i === bestShift ? '#00ff41' : undefined }}>{i}</span>
+        ))}
+      </div>
+      <div className="flex items-center gap-4 mt-2 text-[9px] font-mono">
+        <div className="flex items-center gap-1.5 text-gray-500">
+          <div className="w-3 h-1.5 rounded-sm" style={{ background: '#00ff41' }} />
+          <span>Best shift (χ²={chis[bestShift]?.toFixed(1)})</span>
+        </div>
+        <div className="flex items-center gap-1.5 text-gray-500">
+          <div className="w-3 h-1.5 rounded-sm bg-cyber-blue/50" />
+          <span>English-like</span>
+        </div>
+        <div className="flex items-center gap-1.5 text-gray-500">
+          <div className="w-3 h-1.5 rounded-sm bg-red-400/40" />
+          <span>Non-English</span>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ── Signal Banner ──────────────────────────────────────────────────────────────
+const SignalBanner = ({ scores }: { scores: Record<string, number> }) => {
+  const BANNER_ITEMS = [
+    { key: 'caesar',        label: 'Shift Cipher',     color: '#00f0ff', icon: <KeyRound size={14} /> },
+    { key: 'vigenere',      label: 'Polyalphabetic',   color: '#facc15', icon: <Activity size={14} /> },
+    { key: 'monoalphabetic',label: 'Monoalphabetic',   color: '#00ff41', icon: <Hash size={14} /> },
+    { key: 'transposition', label: 'Transposition',    color: '#f97316', icon: <Shuffle size={14} /> },
+    { key: 'playfair',      label: 'Playfair',         color: '#bc13fe', icon: <Layers size={14} /> },
+  ];
+  return (
+    <div className="grid grid-cols-5 gap-2">
+      {BANNER_ITEMS.map(item => {
+        const score = scores[item.key] ?? 0;
+        const intensity = score >= 60 ? 'high' : score >= 30 ? 'mid' : 'low';
+        return (
+          <motion.div
+            key={item.key}
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: BANNER_ITEMS.indexOf(item) * 0.05 }}
+            className="flex flex-col items-center gap-1 p-2 rounded-xl border text-center"
+            style={{
+              borderColor: intensity === 'high' ? item.color : intensity === 'mid' ? `${item.color}40` : 'rgba(255,255,255,0.05)',
+              background: intensity === 'high' ? `${item.color}10` : 'transparent',
+              boxShadow: intensity === 'high' ? `0 0 16px ${item.color}18` : 'none',
+            }}
+          >
+            <span style={{ color: intensity !== 'low' ? item.color : '#555' }}>{item.icon}</span>
+            <span className="text-[8px] font-mono text-gray-500 leading-none">{item.label}</span>
+            <span
+              className="text-base font-bold font-mono leading-none"
+              style={{ color: intensity === 'high' ? item.color : intensity === 'mid' ? item.color : '#444' }}
+            >
+              {score}%
+            </span>
+            <div className="w-full h-0.5 rounded-full" style={{ background: 'rgba(255,255,255,0.05)' }}>
+              <motion.div
+                className="h-full rounded-full"
+                style={{ background: item.color }}
+                initial={{ width: '0%' }}
+                animate={{ width: `${score}%` }}
+                transition={{ duration: 0.8, ease: 'easeOut' }}
+              />
+            </div>
+          </motion.div>
+        );
+      })}
+    </div>
+  );
+};
+
+// ── Bigram Table ───────────────────────────────────────────────────────────────
+const BigramTable = ({ bigrams }: { bigrams: { bigram: string; count: number }[] }) => {
+  if (!bigrams || bigrams.length === 0) return (
+    <div className="text-[10px] font-mono text-gray-600">No repeated bigrams found.</div>
+  );
+  const maxCount = bigrams[0]?.count ?? 1;
+  return (
+    <div className="space-y-1">
+      {bigrams.slice(0, 8).map((b, i) => (
+        <div key={i} className="flex items-center gap-2">
+          <span className="w-6 text-[9px] font-mono text-gray-600">#{i + 1}</span>
+          <span className="w-8 font-bold font-mono text-xs" style={{ color: i === 0 ? '#bc13fe' : '#aaa' }}>{b.bigram}</span>
+          <div className="flex-1 h-1.5 bg-white/5 rounded-full overflow-hidden">
+            <motion.div
+              className="h-full rounded-full"
+              style={{ background: i === 0 ? '#bc13fe' : 'rgba(188,19,254,0.35)' }}
+              initial={{ width: '0%' }}
+              animate={{ width: `${(b.count / maxCount) * 100}%` }}
+              transition={{ duration: 0.6, delay: i * 0.05 }}
+            />
+          </div>
+          <span className="text-[9px] font-mono text-gray-500 w-10 text-right">×{b.count}</span>
+        </div>
+      ))}
+    </div>
+  );
+};
+
+
 // Vigenère result panel
 const VigenereResultPanel = ({ autoAttack }: { autoAttack: AutoAttack }) => {
   if (!autoAttack.executed || !autoAttack.result) return null;
@@ -354,14 +502,7 @@ const VigenereResultPanel = ({ autoAttack }: { autoAttack: AutoAttack }) => {
         </div>
       )}
 
-      {autoAttack.ai_reasoning && (
-        <div className="p-3 bg-yellow-500/8 border border-yellow-500/20 rounded-lg">
-          <div className="text-[9px] font-mono text-yellow-400 uppercase mb-1 flex items-center gap-1">
-            <Activity size={11} /> AI Evaluation
-          </div>
-          <div className="text-[10px] font-sans text-yellow-100/80 leading-relaxed">{autoAttack.ai_reasoning}</div>
-        </div>
-      )}
+
 
       <ConfidenceBar score={autoAttack.confidence} label="Decryption Confidence" />
     </motion.div>
@@ -657,6 +798,15 @@ const InvestigationLab = () => {
                 transition={{ duration: 0.25 }}
                 className="flex flex-col gap-5"
               >
+                {/* Signal Banner */}
+                <div>
+                  <div className="text-[10px] font-mono text-gray-600 uppercase tracking-widest mb-3 flex items-center gap-2">
+                    <div className="w-1 h-1 rounded-full bg-cyber-blue animate-pulse" />
+                    Quick Signal Overview
+                  </div>
+                  <SignalBanner scores={result.cipher_scores} />
+                </div>
+
                 {/* Metric cards */}
                 <div>
                   <div className="text-[10px] font-mono text-gray-600 uppercase tracking-widest mb-3 flex items-center gap-2">
@@ -724,20 +874,32 @@ const InvestigationLab = () => {
                   )}
                 </div>
 
-                {/* Phase 2 — Frequency histogram */}
+                {/* Phase 2 — Frequency histogram + Chi heatmap */}
                 <div>
                   <div className="text-[10px] font-mono text-gray-600 uppercase tracking-widest mb-3 flex items-center gap-2">
                     <div className="w-1 h-1 rounded-full bg-cyber-purple" />
                     Phase 2 — Letter Frequency Distribution
                   </div>
-                  <div className="glass-card p-4">
+                  <div className="glass-card p-4 space-y-5">
                     <FreqHistogram data={result.histogram} />
                     <div className="flex justify-between mt-2 text-[9px] font-mono text-gray-600">
                       <span>A</span>
                       <span>— 26 letters —</span>
                       <span>Z</span>
                     </div>
-                    <div className="mt-3 flex items-center gap-4 text-[10px] font-mono">
+
+                    {/* Chi-shift Heatmap */}
+                    {result.all_shift_chis && result.all_shift_chis.length === 26 && (
+                      <div>
+                        <div className="text-[9px] font-mono text-gray-600 uppercase tracking-widest mb-2 flex items-center gap-1.5">
+                          <TrendingDown size={10} className="text-cyber-green" /> Chi² per Shift Heatmap
+                          <span className="ml-auto text-gray-700 normal-case tracking-normal">Taller bar = more English-like at that shift</span>
+                        </div>
+                        <ChiHeatmap chis={result.all_shift_chis} bestShift={result.caesar_shift} />
+                      </div>
+                    )}
+
+                    <div className="flex items-center gap-4 text-[10px] font-mono border-t border-white/5 pt-3">
                       <div className="text-gray-600">
                         Chi² = <span className="text-yellow-400">{result.caesar_chi_score}</span> @ shift{' '}
                         <span className="text-cyber-blue font-bold">{result.caesar_shift}</span>
@@ -749,6 +911,22 @@ const InvestigationLab = () => {
                     </div>
                   </div>
                 </div>
+
+                {/* Bigram Table */}
+                {result.top_bigrams && result.top_bigrams.length > 0 && (
+                  <div>
+                    <div className="text-[10px] font-mono text-gray-600 uppercase tracking-widest mb-3 flex items-center gap-2">
+                      <div className="w-1 h-1 rounded-full bg-cyber-purple" />
+                      Repeated Bigram Analysis
+                      {result.top_bigrams.length >= 3 && (
+                        <span className="ml-2 px-1.5 py-0.5 rounded bg-cyber-purple/10 border border-cyber-purple/20 text-cyber-purple text-[8px]">Playfair / Vigenère signal</span>
+                      )}
+                    </div>
+                    <div className="glass-card p-4">
+                      <BigramTable bigrams={result.top_bigrams} />
+                    </div>
+                  </div>
+                )}
 
                 {/* Phase 3 — Cipher detection */}
                 <div>
@@ -872,16 +1050,7 @@ const InvestigationLab = () => {
                           </p>
                         </div>
 
-                        {result.auto_attack.ai_reasoning && (
-                          <div className="p-3 bg-blue-500/10 border border-blue-500/30 rounded-lg">
-                            <div className="text-[9px] font-mono text-blue-400 uppercase mb-1 flex items-center gap-1">
-                              <ShieldCheck size={12} /> AI Evaluation Reasoning
-                            </div>
-                            <div className="text-xs font-sans text-blue-100/80 leading-relaxed">
-                              {result.auto_attack.ai_reasoning}
-                            </div>
-                          </div>
-                        )}
+
 
                         {/* Top candidates table */}
                         {result.auto_attack.all_candidates && result.auto_attack.all_candidates.length > 1 && (
@@ -910,9 +1079,7 @@ const InvestigationLab = () => {
                             {result.auto_attack.result}
                           </p>
                         </div>
-                        <div className="p-3 bg-green-500/8 border border-green-500/20 rounded-lg text-[10px] font-mono text-green-300/80 leading-relaxed">
-                          {result.auto_attack.ai_reasoning}
-                        </div>
+
                         <ConfidenceBar score={result.auto_attack.confidence} label="Frequency Map Confidence" />
                       </motion.div>
                     )}
@@ -975,26 +1142,50 @@ const InvestigationLab = () => {
                   <Activity size={12} className="text-cyber-blue" /> Reasoning Trace
                 </div>
                 <div className="space-y-2 text-[10px] font-mono">
-                  <div className="flex items-center justify-between bg-black/30 p-2 rounded border border-white/5">
-                    <span className="text-gray-400">Entropy ({result.metrics.entropy})</span>
-                    {result.metrics.entropy < 4.2 ? <span className="text-cyber-green">Structured</span> : <span className="text-yellow-400">Randomized</span>}
-                  </div>
-                  <div className="flex items-center justify-between bg-black/30 p-2 rounded border border-white/5">
-                    <span className="text-gray-400">IoC ({result.metrics.ic})</span>
-                    {result.metrics.ic > 0.060 ? <span className="text-cyber-green">Near English</span> : result.metrics.ic > 0.050 ? <span className="text-yellow-400">Mid-range</span> : <span className="text-red-400">Poly/Random</span>}
-                  </div>
-                  <div className="flex items-center justify-between bg-black/30 p-2 rounded border border-white/5">
-                    <span className="text-gray-400">Chi² ({result.caesar_chi_score})</span>
-                    {result.caesar_chi_score < 50 ? <span className="text-cyber-green">Strong shift</span> : result.caesar_chi_score < 120 ? <span className="text-yellow-400">Moderate</span> : <span className="text-gray-500">Weak signal</span>}
-                  </div>
-                  <div className="flex items-center justify-between bg-black/30 p-2 rounded border border-white/5">
-                    <span className="text-gray-400">Trigrams</span>
-                    {result.metrics.repeated_trigrams.length >= 2 ? <span className="text-cyber-purple">Kasiski hit ({result.metrics.repeated_trigrams.length})</span> : <span className="text-gray-500">None</span>}
-                  </div>
-                  <div className="flex items-center justify-between bg-black/30 p-2 rounded border border-white/5">
-                    <span className="text-gray-400">Friedman est.</span>
-                    <span className="text-cyber-blue font-bold">key≈{result.metrics.friedman_key_estimate}</span>
-                  </div>
+                  {[
+                    {
+                      label: `Entropy (${result.metrics.entropy})`,
+                      verdict: result.metrics.entropy < 4.2 ? 'pass' : 'warn',
+                      note: result.metrics.entropy < 4.2 ? 'Structured — low entropy suggests substitution pattern' : 'Randomized — high entropy, poly or long key',
+                    },
+                    {
+                      label: `IoC (${result.metrics.ic})`,
+                      verdict: result.metrics.ic > 0.060 ? 'pass' : result.metrics.ic > 0.050 ? 'warn' : 'fail',
+                      note: result.metrics.ic > 0.060 ? 'Near English — monoalpha / transposition' : result.metrics.ic > 0.050 ? 'Mid-range — Playfair or short Vigenère' : 'Polyalphabetic — Vigenère / OTP',
+                    },
+                    {
+                      label: `Chi² (${result.caesar_chi_score}) @ shift ${result.caesar_shift}`,
+                      verdict: result.caesar_chi_score < 50 ? 'pass' : result.caesar_chi_score < 120 ? 'warn' : 'fail',
+                      note: result.caesar_chi_score < 50 ? 'Strong shift winner — Caesar likely' : result.caesar_chi_score < 120 ? 'Moderate signal' : 'Weak — no dominant shift',
+                    },
+                    {
+                      label: `Trigrams (${result.metrics.repeated_trigrams.length})`,
+                      verdict: result.metrics.repeated_trigrams.length >= 2 ? 'pass' : 'fail',
+                      note: result.metrics.repeated_trigrams.length >= 2 ? `Kasiski hit (${result.metrics.repeated_trigrams.join(', ')}) — periodic key pattern` : 'No Kasiski pattern',
+                    },
+                    {
+                      label: `Friedman key ≈ ${result.metrics.friedman_key_estimate}`,
+                      verdict: result.metrics.friedman_key_estimate <= 1.5 ? 'pass' : result.metrics.friedman_key_estimate <= 6 ? 'warn' : 'fail',
+                      note: result.metrics.friedman_key_estimate <= 1.5 ? 'Monoalphabetic (key len 1)' : result.metrics.friedman_key_estimate <= 6 ? `Key length ~${result.metrics.friedman_key_estimate}` : 'Long key — OTP or stream',
+                    },
+                    {
+                      label: `J Present: ${result.metrics.has_j ? 'YES' : 'NO'}`,
+                      verdict: !result.metrics.has_j ? 'warn' : 'fail',
+                      note: !result.metrics.has_j ? 'J absent — Playfair replaces J with I (indicator)' : 'J present — rules out classic Playfair',
+                    },
+                  ].map((row, i) => (
+                    <div key={i} className="flex items-start gap-2 bg-black/30 p-2 rounded border border-white/5">
+                      <span className="mt-0.5 shrink-0">
+                        {row.verdict === 'pass' && <CheckCircle size={11} className="text-cyber-green" />}
+                        {row.verdict === 'warn' && <MinusCircle size={11} className="text-yellow-400" />}
+                        {row.verdict === 'fail' && <XCircle size={11} className="text-red-400" />}
+                      </span>
+                      <div className="flex-1">
+                        <div className="text-gray-300 font-bold">{row.label}</div>
+                        <div className="text-gray-500 text-[9px] leading-snug mt-0.5">{row.note}</div>
+                      </div>
+                    </div>
+                  ))}
                   <div className="mt-2 p-2 bg-cyber-blue/10 border border-cyber-blue/20 rounded">
                     <div className="text-cyber-blue font-bold mb-1 flex items-center gap-2">
                       <span>CONCLUSION: {topMeta?.label}</span>

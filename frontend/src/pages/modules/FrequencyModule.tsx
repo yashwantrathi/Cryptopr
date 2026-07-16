@@ -291,16 +291,7 @@ const FrequencyModule = () => {
                 ))}
               </div>
 
-              {aiReasoning && (
-                <div className="mt-4 p-3 bg-blue-500/10 border border-blue-500/30 rounded-lg">
-                  <div className="text-[9px] font-mono text-blue-400 uppercase mb-1 flex items-center gap-1">
-                    <ShieldCheck size={12} /> AI Evaluation Reasoning
-                  </div>
-                  <div className="text-xs font-sans text-blue-100/80 leading-relaxed">
-                    "{aiReasoning}"
-                  </div>
-                </div>
-              )}
+
 
               <p className="text-xs text-gray-500 mt-2">Best-fit Caesar shift via chi-squared fitness scoring — most accurate for monoalphabetic Caesar ciphers.</p>
             </motion.div>

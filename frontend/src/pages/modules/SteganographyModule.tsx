@@ -257,18 +257,18 @@ const SteganographyModule = () => {
                 </div>
 
                 {/* WhatsApp Warning */}
-                <div className="w-full mb-4 p-3 rounded-xl border border-yellow-500/40 bg-yellow-500/8 text-left">
-                  <div className="flex items-center gap-2 text-yellow-400 font-bold text-xs mb-2">
+                <div className="w-full mb-4 p-3 rounded-xl border border-amber-600/30 bg-amber-50 text-left">
+                  <div className="flex items-center gap-2 text-amber-800 font-bold text-xs mb-2">
                     <span>⚠️</span> Sharing via WhatsApp?
                   </div>
-                  <p className="text-yellow-300/80 text-xs leading-relaxed mb-2">
-                    WhatsApp <span className="font-bold text-yellow-300">compresses images</span> and destroys hidden LSB data when sent as a photo.
+                  <p className="text-amber-900/90 text-xs leading-relaxed mb-2">
+                    WhatsApp <span className="font-bold text-amber-900">compresses images</span> and destroys hidden LSB data when sent as a photo.
                   </p>
-                  <div className="text-yellow-300/70 text-xs space-y-1 font-mono">
-                    <div>1. Tap the <span className="text-yellow-300 font-bold">📎 paperclip / attachment</span> icon</div>
-                    <div>2. Choose <span className="text-yellow-300 font-bold">Document</span> (NOT Photo/Gallery)</div>
-                    <div>3. Select the downloaded <span className="text-yellow-300 font-bold">.png</span> file</div>
-                    <div className="text-green-400 pt-1">✓ File mode skips compression — data stays intact</div>
+                  <div className="text-amber-900/80 text-xs space-y-1 font-mono">
+                    <div>1. Tap the <span className="text-amber-900 font-bold">📎 paperclip / attachment</span> icon</div>
+                    <div>2. Choose <span className="text-amber-900 font-bold">Document</span> (NOT Photo/Gallery)</div>
+                    <div>3. Select the downloaded <span className="text-amber-900 font-bold">.png</span> file</div>
+                    <div className="text-emerald-700 pt-1 font-semibold">✓ File mode skips compression — data stays intact</div>
                   </div>
                 </div>
 

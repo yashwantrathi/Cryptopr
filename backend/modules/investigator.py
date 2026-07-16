@@ -305,8 +305,50 @@ def score_ciphers(
     scores['vigenere'] = round(max(0, min(100, vigenere)))
     reasonings['vigenere'] = r_vigenere
 
+    # ── TRANSPOSITION ──────────────────────────────────────────────────────────
+    # PRIMARY signals: near-English IC (letters unchanged, only reordered) +
+    # near-English entropy + NO strong chi shift (not a substitution cipher)
+    # A transposition cipher preserves the letter frequency — IC ≈ 0.065 — but
+    # the best Caesar shift will still produce a HIGH chi² (because the absolute
+    # frequencies haven't changed, only order). This is the key distinguisher:
+    # monoalphabetic: IC high AND chi at best shift is LOW (decrypts to English)
+    # transposition:  IC high AND chi at best shift is STILL HIGH (already English freq!)
+    transposition = 0.0
+    r_transposition = []
+
+    if near_english_ic:
+        r_transposition.append(f"IoC={ic} near English (≈0.065) — letter frequencies preserved, consistent with transposition (reordering, not substitution)")
+        transposition = max(0, 1 - abs(ic - 0.065) / 0.030) * 50
+
+        # Key differentiator: for transposition, plaintext letter freq IS the ciphertext freq.
+        # So chi_squared of the raw ciphertext (shift=0) should already be low/English-like.
+        raw_chi = chi_squared(text_upper) if 'text_upper' not in dir() else sorted_chis[0] if all_shift_chis else 999
+        raw_chi = all_shift_chis[0] if all_shift_chis else 999  # shift=0 chi
+        if raw_chi < 60:
+            r_transposition.append(f"Raw ciphertext chi²={raw_chi:.1f} already near English — letters are in English distribution (transposition preserves this)")
+            transposition += 25
+
+        # But if there's a very strong Caesar signal, substitution is more likely
+        if very_strong_caesar or strong_caesar:
+            r_transposition.append("Strong Caesar chi-drop present — substitution (Caesar) is more likely than transposition")
+            transposition *= 0.15
+        elif not strong_caesar:
+            r_transposition.append("No strong Caesar shift signal — rules out simple substitution, supports transposition hypothesis")
+            transposition += 10
+
+        if length > 20:
+            r_transposition.append(f"Text length ({length}) sufficient for transposition analysis")
+            transposition += 5
+
+    if very_poly_ic:
+        r_transposition.append("Very low IoC — transposition preserves plaintext IoC (≈0.065); this low IC rules out transposition")
+        transposition *= 0.0
+
+    scores['transposition'] = round(max(0, min(100, transposition)))
+    reasonings['transposition'] = r_transposition
+
     # ── UNKNOWN ──────────────────────────────────────────────────────────────
-    top_score = max(v for k, v in scores.items()) if scores else 0
+    top_score = max(v for k, v in scores.items() if k != 'transposition') if scores else 0
     if top_score < 30:
         unknown = 80
         r_unknown = [
@@ -365,6 +407,14 @@ def get_attack_recommendation(top_cipher: str) -> dict:
             'complexity': 'O(n²)',
             'auto_executable': True,
             'lab_tab': 'vigenere',
+        },
+        'transposition': {
+            'name': 'Rail Fence / Columnar Transposition Analysis',
+            'method': 'Try Rail Fence (rails 2–8) and Columnar Transposition (key len 2–10)',
+            'success_rate': 'Medium',
+            'complexity': 'O(n × k)',
+            'auto_executable': False,
+            'lab_tab': 'comparison',
         },
         'unknown': {
             'name': 'Manual Investigation Required',
@@ -443,6 +493,18 @@ def investigate_cipher(ciphertext: str) -> dict:
     histogram = results_all
     all_shift_chis = get_all_shift_chis(text_upper)
 
+    # Top bigrams with counts
+    from collections import Counter as _Counter
+    all_letters = [c for c in text_upper if c in string.ascii_uppercase]
+    raw_bigrams_counted = _Counter(
+        ''.join(all_letters[i:i+2]) for i in range(len(all_letters) - 1)
+    )
+    top_bigrams_with_counts = [
+        {'bigram': bg, 'count': cnt}
+        for bg, cnt in raw_bigrams_counted.most_common(10)
+        if cnt > 1
+    ]
+
     # ── PHASE 3: Cipher Detection ─────────────────────────────────────────────
     cipher_scores, reasonings = score_ciphers(
         ic, chi_score, chi_drop, length, entropy, unique,
@@ -451,8 +513,8 @@ def investigate_cipher(ciphertext: str) -> dict:
         all_shift_chis,
     )
 
-    # Select top cipher — exclude 'unknown' from competition
-    competitive = {k: v for k, v in cipher_scores.items() if k != 'unknown'}
+    # Select top cipher — exclude 'unknown' and 'transposition' from lead competition first
+    competitive = {k: v for k, v in cipher_scores.items() if k not in ('unknown',)}
     top_cipher = max(competitive, key=lambda k: competitive[k])
     top_score = competitive[top_cipher]
 
@@ -542,6 +604,8 @@ def investigate_cipher(ciphertext: str) -> dict:
         'caesar_shift': best_shift,
         'caesar_chi_score': round(chi_score, 2),
         'caesar_plaintext': caesar_plaintext,
+        'all_shift_chis': [round(v, 2) for v in all_shift_chis],
+        'top_bigrams': top_bigrams_with_counts,
         'cipher_scores': cipher_scores,
         'all_reasonings': reasonings,
         'reasoning': reasonings.get(top_cipher, []),

@@ -6,7 +6,20 @@ from dotenv import load_dotenv
 load_dotenv()
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip().strip('"')
 
-AI_AVAILABLE = False  # Disabled — no valid API key configured
+AI_AVAILABLE = False
+_client = None
+
+if GEMINI_API_KEY:
+    try:
+        from google import genai
+        _client = genai.Client(api_key=GEMINI_API_KEY)
+        AI_AVAILABLE = True
+        logging.info("✅ Gemini AI engine initialized successfully (google-genai SDK).")
+    except Exception as e:
+        logging.warning(f"⚠️ Gemini AI could not be initialized: {e}")
+else:
+    logging.info("ℹ️ No GEMINI_API_KEY found — AI evaluation disabled.")
+
 
 def evaluate_candidates(candidates: list, module_name: str) -> dict:
     """
@@ -60,7 +73,11 @@ def evaluate_candidates(candidates: list, module_name: str) -> dict:
     """
     
     try:
-        response = model.generate_content(prompt, generation_config={"response_mime_type": "application/json"})
+        response = _client.models.generate_content(
+            model="gemini-2.0-flash",
+            contents=prompt,
+            config={"response_mime_type": "application/json"}
+        )
         result_json = json.loads(response.text)
         
         best_idx = result_json.get("best_candidate_index", 0)

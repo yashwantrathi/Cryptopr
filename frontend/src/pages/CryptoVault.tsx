@@ -43,20 +43,16 @@ function b64toWordArray(b64: string) {
 
 async function fetchInternetTime(): Promise<number | null> {
   const apis = [
-    'https://worldtimeapi.org/api/timezone/Asia/Kolkata',
-    'https://timeapi.io/api/time/current/zone?timeZone=Asia/Kolkata'
+    'https://api.binance.com/api/v3/time',
+    'https://worldtimeapi.org/api/timezone/Etc/UTC'
   ];
   for (const url of apis) {
     try {
       const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
       if (res.ok) {
         const data = await res.json();
-        const unix = typeof data.unixtime === 'number'
-          ? data.unixtime
-          : typeof data.dateTime === 'string'
-            ? Math.floor(new Date(data.dateTime).getTime() / 1000)
-            : null;
-        if (unix) return unix;
+        if (typeof data.serverTime === 'number') return Math.floor(data.serverTime / 1000);
+        if (typeof data.unixtime === 'number') return data.unixtime;
       }
     } catch { /* try next */ }
   }
@@ -83,17 +79,17 @@ const SecurityReportPanel = ({
   timeSource: 'internet' | 'local' | null;
 }) => {
   const rows = [
-    { label: 'Encryption Algorithm', value: `AES-${meta.aes_key_bits}-${meta.aes_mode}`, icon: <Key size={14} />, color: '#00f0ff' },
-    { label: 'AES Key Size', value: `${meta.aes_key_bits} bits`, icon: <Shield size={14} />, color: '#00f0ff' },
-    { label: 'Key Derivation', value: `PBKDF2-HMAC-SHA256`, icon: <Shield size={14} />, color: '#bc13fe' },
-    { label: 'PBKDF2 Iterations', value: meta.pbkdf2_iterations.toLocaleString(), icon: <RefreshCw size={14} />, color: '#bc13fe' },
-    { label: 'SHA-256 Fingerprint', value: `${meta.original_sha256.slice(0, 16)}…${meta.original_sha256.slice(-8)}`, icon: <Hash size={14} />, color: '#facc15' },
-    { label: 'Unlock After', value: new Date(meta.unlock_timestamp * 1000).toLocaleString(), icon: <Clock size={14} />, color: '#f97316' },
+    { label: 'Encryption Algorithm', value: `AES-${meta.aes_key_bits}-${meta.aes_mode}`, icon: <Key size={14} />, textColor: 'text-cyber-blue' },
+    { label: 'AES Key Size', value: `${meta.aes_key_bits} bits`, icon: <Shield size={14} />, textColor: 'text-cyber-blue' },
+    { label: 'Key Derivation', value: `PBKDF2-HMAC-SHA256`, icon: <Shield size={14} />, textColor: 'text-cyber-purple' },
+    { label: 'PBKDF2 Iterations', value: meta.pbkdf2_iterations.toLocaleString(), icon: <RefreshCw size={14} />, textColor: 'text-cyber-purple' },
+    { label: 'SHA-256 Fingerprint', value: `${meta.original_sha256.slice(0, 16)}…${meta.original_sha256.slice(-8)}`, icon: <Hash size={14} />, textColor: 'text-yellow-400' },
+    { label: 'Unlock After', value: new Date(meta.unlock_timestamp * 1000).toLocaleString(), icon: <Clock size={14} />, textColor: 'text-orange-500' },
     ...(meta.close_timestamp ? [{
       label: 'Expires At',
       value: new Date(meta.close_timestamp * 1000).toLocaleString(),
       icon: <AlertTriangle size={14} />,
-      color: '#ef4444'
+      textColor: 'text-red-500'
     }] : []),
     {
       label: 'Time Verification',
@@ -113,22 +109,21 @@ const SecurityReportPanel = ({
     <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className="rounded-2xl border border-white/5 overflow-hidden"
-      style={{ background: 'rgba(0,0,0,0.4)', backdropFilter: 'blur(24px)' }}
+      className="rounded-2xl border border-white/5 overflow-hidden bg-black/40 backdrop-blur-xl"
     >
       <div className="flex items-center gap-2 px-4 py-3 border-b border-white/5"
-        style={{ background: 'linear-gradient(90deg, rgba(0,240,255,0.05), transparent)' }}>
+        className="bg-gradient-to-r from-cyber-blue/10 to-transparent">
         <Shield size={15} className="text-cyber-blue" />
         <span className="text-xs font-mono font-bold text-cyber-blue uppercase tracking-widest">Security Report</span>
       </div>
       <div className="divide-y divide-white/[0.03]">
         {rows.map((row, i) => (
           <div key={i} className="flex items-center justify-between px-4 py-2.5 gap-3 group hover:bg-white/[0.02] transition-colors">
-            <div className="flex items-center gap-2 text-gray-500" style={{ color: row.color }}>
+            <div className={`flex items-center gap-2 ${row.textColor}`}>
               {row.icon}
               <span className="text-xs font-mono text-gray-400">{row.label}</span>
             </div>
-            <span className="text-xs font-mono font-bold text-right" style={{ color: row.color }}>{row.value}</span>
+            <span className={`text-xs font-mono font-bold text-right ${row.textColor}`}>{row.value}</span>
           </div>
         ))}
       </div>
@@ -299,17 +294,18 @@ const CryptoVault = () => {
 
     let currentTime: number;
 
-    // Internet time check
-    const internetTime = await fetchInternetTime();
-    if (internetTime) {
-      setTimeSource('internet');
-      currentTime = internetTime;
-    } else {
-      if (verificationMode === 'strict') {
+    // Check verification mode before hitting APIs
+    if (verificationMode === 'strict') {
+      const internetTime = await fetchInternetTime();
+      if (internetTime) {
+        setTimeSource('internet');
+        currentTime = internetTime;
+      } else {
         setViewerState('error');
         setViewerError('STRICT MODE: Internet time could not be verified. Cannot open vault. Switch to Offline Mode to use local time (less secure).');
         return;
       }
+    } else {
       setTimeSource('local');
       currentTime = Math.floor(Date.now() / 1000);
     }
@@ -456,13 +452,13 @@ const CryptoVault = () => {
       </div>
 
       {/* Mode Tabs */}
-      <div className="flex gap-1 p-1 rounded-xl border border-white/5 w-fit" style={{ background: 'rgba(0,0,0,0.4)' }}>
+      <div className="flex gap-1 p-1 rounded-xl border border-white/5 w-fit" className="bg-black/40">
         {([['creator', Package, 'Create Vault'], ['viewer', Eye, 'Open Vault']] as const).map(([id, Icon, label]) => (
           <button key={id} onClick={() => setActiveTab(id)}
             className="flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-bold transition-all duration-200"
             style={activeTab === id ? {
               background: 'linear-gradient(135deg, rgba(188,19,254,0.2), rgba(124,58,237,0.1))',
-              color: '#bc13fe', border: '1px solid rgba(188,19,254,0.3)',
+              textColor: 'text-cyber-purple', border: '1px solid rgba(188,19,254,0.3)',
               boxShadow: '0 0 15px rgba(188,19,254,0.15)'
             } : { color: '#6b7280', border: '1px solid transparent' }}>
             <Icon size={15} />{label}
@@ -477,7 +473,7 @@ const CryptoVault = () => {
             className="grid grid-cols-1 lg:grid-cols-5 gap-4">
             {/* Left: Controls */}
             <div className="lg:col-span-2 flex flex-col gap-4">
-              <div className="rounded-2xl p-5 flex flex-col gap-4 border border-white/5" style={{ background: 'rgba(0,0,0,0.3)', backdropFilter: 'blur(24px)' }}>
+              <div className="rounded-2xl p-5 flex flex-col gap-4 border border-white/5" className="bg-black/30 backdrop-blur-xl">
                 <h3 className="text-sm font-bold text-white flex items-center gap-2 border-b border-white/5 pb-3">
                   <Upload size={15} className="text-cyber-purple" /> Step 1 — Upload PDF
                 </h3>
@@ -524,7 +520,7 @@ const CryptoVault = () => {
                       boxShadow: closeTime ? '0 0 12px rgba(239,68,68,0.12)' : undefined
                     }} />
                   {closeTime ? (
-                    <p className="text-[11px] font-mono mt-1" style={{ color: '#ef4444' }}>
+                    <p className="text-[11px] font-mono mt-1" style={{ textColor: 'text-red-500' }}>
                       ⏰ Vault will self-lock and become permanently inaccessible after this time.
                     </p>
                   ) : (
@@ -560,7 +556,7 @@ const CryptoVault = () => {
 
                 {packError && (
                   <div className="p-3 rounded-xl flex items-start gap-2 text-xs font-mono"
-                    style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.25)', color: '#ef4444' }}>
+                    style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.25)', textColor: 'text-red-500' }}>
                     <AlertTriangle size={14} className="mt-0.5 shrink-0" /> {packError}
                   </div>
                 )}
@@ -582,7 +578,7 @@ const CryptoVault = () => {
                 {packedSuccess && (
                   <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
                     className="rounded-2xl p-5 border flex items-center gap-4"
-                    style={{ background: 'rgba(0,255,65,0.05)', borderColor: 'rgba(0,255,65,0.25)' }}>
+                    className="bg-cyber-green/10 border-cyber-green/20">
                     <CheckCircle2 size={32} className="text-cyber-green shrink-0" />
                     <div>
                       <div className="font-bold text-cyber-green text-sm">Vault Package Created!</div>
@@ -594,7 +590,7 @@ const CryptoVault = () => {
 
               {/* Explanation cards */}
               <div className="rounded-2xl p-5 border border-white/5 flex flex-col gap-3"
-                style={{ background: 'rgba(0,0,0,0.3)', backdropFilter: 'blur(24px)' }}>
+                className="bg-black/30 backdrop-blur-xl">
                 <h3 className="text-sm font-bold text-white border-b border-white/5 pb-3">How CryptoVault Works</h3>
                 {[
                   { icon: '🔑', title: 'Password-Based Key Derivation', body: 'Your password is run through PBKDF2-HMAC-SHA256 with 310,000 iterations and a random salt to derive a 256-bit AES key. The raw key is never stored anywhere.' },
@@ -621,7 +617,7 @@ const CryptoVault = () => {
             className="grid grid-cols-1 lg:grid-cols-5 gap-4">
             {/* Left: Controls */}
             <div className="lg:col-span-2 flex flex-col gap-4">
-              <div className="rounded-2xl p-5 flex flex-col gap-4 border border-white/5" style={{ background: 'rgba(0,0,0,0.3)', backdropFilter: 'blur(24px)' }}>
+              <div className="rounded-2xl p-5 flex flex-col gap-4 border border-white/5" className="bg-black/30 backdrop-blur-xl">
                 <h3 className="text-sm font-bold text-white flex items-center gap-2 border-b border-white/5 pb-3">
                   <Eye size={15} className="text-cyber-blue" /> Open .cvault File
                 </h3>
@@ -690,7 +686,7 @@ const CryptoVault = () => {
 
                 {viewerError && (
                   <div className="p-3 rounded-xl flex items-start gap-2 text-xs font-mono"
-                    style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.25)', color: '#ef4444' }}>
+                    style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.25)', textColor: 'text-red-500' }}>
                     <AlertTriangle size={14} className="mt-0.5 shrink-0" /> {viewerError}
                   </div>
                 )}
@@ -718,7 +714,7 @@ const CryptoVault = () => {
             {/* Right: Vault Status Display */}
             <div className="lg:col-span-3 flex flex-col gap-4">
               <div className="rounded-2xl border border-white/5 flex flex-col items-center justify-start relative"
-                style={{ background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(32px)', minHeight: '420px' }}>
+                className="bg-black/50 backdrop-blur-2xl" style={{ minHeight: '420px' }}>
 
                 {/* Ambient glow bg */}
                 <div className="absolute inset-0 pointer-events-none">
@@ -792,7 +788,7 @@ const CryptoVault = () => {
 
                       {/* Countdown */}
                       <div className="w-full max-w-sm rounded-2xl p-6 border"
-                        style={{ background: 'rgba(239,68,68,0.05)', borderColor: 'rgba(239,68,68,0.2)' }}>
+                        className="bg-red-500/5 border-red-500/20">
                         <div className="text-xs font-mono text-red-400 uppercase tracking-widest mb-3 flex items-center justify-center gap-2">
                           <Clock size={12} /> Time Until Access
                         </div>
@@ -820,7 +816,7 @@ const CryptoVault = () => {
                       <div className="text-center">
                         <motion.h3 initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}
                           className="text-2xl font-bold font-mono tracking-[0.15em]"
-                          style={{ color: '#00ff41', textShadow: '0 0 20px rgba(0,255,65,0.5)' }}>
+                          style={{ textColor: 'text-cyber-green', textShadow: '0 0 20px rgba(0,255,65,0.5)' }}>
                           VAULT UNLOCKED
                         </motion.h3>
                       </div>
@@ -839,13 +835,13 @@ const CryptoVault = () => {
                       {/* Status card */}
                       <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.45 }}
                         className="w-full max-w-md rounded-2xl overflow-hidden border"
-                        style={{ borderColor: 'rgba(0,255,65,0.2)', background: 'rgba(0,255,65,0.03)' }}>
+                        className="border-cyber-green/20 bg-cyber-green/5">
                         {[
-                          { label: 'STATUS', value: '✓ UNLOCKED', color: '#00ff41' },
-                          { label: 'INTEGRITY', value: '✓ SHA-256 VERIFIED', color: '#00ff41' },
+                          { label: 'STATUS', value: '✓ UNLOCKED', textColor: 'text-cyber-green' },
+                          { label: 'INTEGRITY', value: '✓ SHA-256 VERIFIED', textColor: 'text-cyber-green' },
                           { label: 'ORIGINAL FILE', value: cvaultData.metadata.filename, color: '#ffffff' },
-                          { label: 'ENCRYPTION', value: `AES-${cvaultData.metadata.aes_key_bits}-${cvaultData.metadata.aes_mode}`, color: '#00f0ff' },
-                          { label: 'KEY DERIVATION', value: `PBKDF2-SHA256 (${cvaultData.metadata.pbkdf2_iterations.toLocaleString()} iters)`, color: '#bc13fe' },
+                          { label: 'ENCRYPTION', value: `AES-${cvaultData.metadata.aes_key_bits}-${cvaultData.metadata.aes_mode}`, textColor: 'text-cyber-blue' },
+                          { label: 'KEY DERIVATION', value: `PBKDF2-SHA256 (${cvaultData.metadata.pbkdf2_iterations.toLocaleString()} iters)`, textColor: 'text-cyber-purple' },
                         ].map((row, i) => (
                           <div key={i} className="flex items-center justify-between px-4 py-2.5 border-b border-white/[0.04] last:border-b-0">
                             <span className="text-[11px] font-mono text-gray-500 uppercase tracking-widest">{row.label}</span>
@@ -862,7 +858,7 @@ const CryptoVault = () => {
                           {/* Open in new tab */}
                           <a href={decryptedBlobUrl} target="_blank" rel="noopener noreferrer"
                             className="flex flex-col items-center gap-1.5 py-3.5 rounded-xl text-xs font-bold transition-all hover:opacity-90 border"
-                            style={{ borderColor: 'rgba(0,240,255,0.3)', background: 'rgba(0,240,255,0.06)', color: '#00f0ff' }}>
+                            style={{ borderColor: 'rgba(0,240,255,0.3)', background: 'rgba(0,240,255,0.06)', textColor: 'text-cyber-blue' }}>
                             <ExternalLink size={16} />
                             Open PDF
                           </a>
@@ -872,8 +868,8 @@ const CryptoVault = () => {
                             onClick={() => setShowPreview(s => !s)}
                             className="flex flex-col items-center gap-1.5 py-3.5 rounded-xl text-xs font-bold transition-all border"
                             style={showPreview
-                              ? { borderColor: 'rgba(188,19,254,0.5)', background: 'rgba(188,19,254,0.12)', color: '#bc13fe' }
-                              : { borderColor: 'rgba(188,19,254,0.3)', background: 'rgba(188,19,254,0.06)', color: '#bc13fe' }}>
+                              ? { borderColor: 'rgba(188,19,254,0.5)', background: 'rgba(188,19,254,0.12)', textColor: 'text-cyber-purple' }
+                              : { borderColor: 'rgba(188,19,254,0.3)', background: 'rgba(188,19,254,0.06)', textColor: 'text-cyber-purple' }}>
                             <Eye size={16} />
                             {showPreview ? 'Hide Preview' : 'Preview PDF'}
                           </button>
@@ -933,7 +929,7 @@ const CryptoVault = () => {
                         </div>
                       </div>
                       <div>
-                        <h3 className="text-2xl font-bold font-mono tracking-[0.15em]" style={{ color: '#f97316', textShadow: '0 0 20px rgba(249,115,22,0.4)' }}>
+                        <h3 className="text-2xl font-bold font-mono tracking-[0.15em]" style={{ textColor: 'text-orange-500', textShadow: '0 0 20px rgba(249,115,22,0.4)' }}>
                           VAULT EXPIRED
                         </h3>
                         <p className="text-xs text-gray-500 font-mono mt-2">The access window for this vault has permanently closed.</p>

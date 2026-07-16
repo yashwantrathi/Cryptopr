@@ -76,12 +76,12 @@ const CaesarModule = () => {
     try {
       const response = await axios.post('http://localhost:5000/api/modules/caesar/brute-force', { ciphertext });
       const top = response.data.results;
+      // Let the user see all possible shifts without sorting
       setResults(top);
       setCurrentKey(null);
 
-      addLog(`Best candidate: Shift=${top[0]?.shift} → Score=${top[0]?.score?.toFixed(2)}`, 'success');
-      addLog(`Probable plaintext: "${top[0]?.plaintext?.slice(0, 50)}"`, 'success');
-      addLog('Attack completed. Encryption broken.', 'success');
+      addLog(`Tested all 26 possible shifts.`, 'success');
+      addLog('Attack completed.', 'success');
       unlock('First Crack!', 'Successfully brute-forced a Caesar cipher.');
     } catch (error) {
       addLog('Error communicating with analysis server.', 'error');
@@ -259,7 +259,6 @@ const CaesarModule = () => {
                 </div>
               )}
               {results.map((result, idx) => {
-                const isTop = idx === 0;
                 const rowScore = Math.min(100, (result.score / maxPossibleScore) * 100);
                 return (
                   <motion.div
@@ -267,36 +266,29 @@ const CaesarModule = () => {
                     initial={{ opacity: 0, x: 20 }}
                     animate={{ opacity: 1, x: 0 }}
                     transition={{ delay: idx * 0.04 }}
-                    className={`p-3 rounded-xl border font-mono text-sm flex gap-3 ${
-                      isTop
-                        ? 'bg-cyber-blue/10 border-cyber-blue/40 shadow-[0_0_20px_rgba(0,240,255,0.08)]'
-                        : 'bg-white/2 border-white/5 hover:border-white/15 transition-colors'
-                    }`}
+                    className="p-3 rounded-xl border font-mono text-sm flex gap-3 bg-white/2 border-white/5 hover:border-white/15 transition-colors"
                   >
                     {/* Key badge */}
-                    <div className={`flex flex-col items-center justify-center w-12 h-12 rounded-lg border shrink-0 ${
-                      isTop ? 'bg-cyber-blue/20 border-cyber-blue/50 text-cyber-blue' : 'bg-white/5 border-white/10 text-gray-400'
-                    }`}>
+                    <div className="flex flex-col items-center justify-center w-12 h-12 rounded-lg border shrink-0 bg-white/5 border-white/10 text-gray-400">
                       <span className="text-[10px]">Key</span>
                       <span className="text-lg font-bold">{result.shift}</span>
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex justify-between items-center mb-1">
-                        <span className={`text-[10px] font-bold uppercase tracking-widest ${isTop ? 'text-cyber-blue' : 'text-gray-600'}`}>
-                          {isTop ? '★ PROBABLE PLAINTEXT' : 'CANDIDATE'}
+                        <span className="text-[10px] font-bold uppercase tracking-widest text-gray-600">
+                          CANDIDATE
                         </span>
                         <div className="flex items-center gap-2">
                           <span className="text-[10px] text-gray-500">Score: {result.score?.toFixed(1)}</span>
-                          {isTop && <CheckCircle2 size={12} className="text-cyber-green" />}
                         </div>
                       </div>
-                      <p className={`truncate text-sm ${isTop ? 'text-white' : 'text-gray-400'}`}>
+                      <p className="truncate text-sm text-gray-400">
                         {result.plaintext}
                       </p>
                       {/* Mini score bar */}
                       <div className="h-0.5 bg-white/5 rounded mt-1.5">
                         <div
-                          className={`h-full rounded ${isTop ? 'bg-cyber-blue' : 'bg-white/20'}`}
+                          className="h-full rounded bg-white/20"
                           style={{ width: `${rowScore}%` }}
                         />
                       </div>
@@ -306,30 +298,7 @@ const CaesarModule = () => {
               })}
             </div>
 
-            {/* Best decryption highlighted */}
-            {results.length > 0 && (
-              <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="mt-4 space-y-3"
-              >
-                <div className="p-4 rounded-xl border border-cyber-green/30 bg-cyber-green/5 animate-cracked">
-                  <div className="text-[10px] font-mono text-cyber-green uppercase tracking-widest mb-1">Best Decryption (Shift {results[0]?.shift})</div>
-                  <p className="text-white font-mono text-sm break-all">{results[0]?.plaintext}</p>
-                </div>
 
-                {results[0]?.ai_reasoning && (
-                  <div className="p-3 bg-blue-500/10 border border-blue-500/30 rounded-lg">
-                    <div className="text-[9px] font-mono text-blue-400 uppercase mb-1 flex items-center gap-1">
-                      <ShieldCheck size={12} /> AI Evaluation Reasoning
-                    </div>
-                    <div className="text-xs font-sans text-blue-100/80 leading-relaxed">
-                      "{results[0].ai_reasoning}"
-                    </div>
-                  </div>
-                )}
-              </motion.div>
-            )}
           </div>
 
           <AttackLog entries={logs} title="brute-force.log" maxHeight="200px" />

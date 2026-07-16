@@ -422,16 +422,7 @@ const VigenereModule = () => {
                         </div>
                       </div>
 
-                      {analysisResult.ai_reasoning && (
-                        <div className="mt-4 p-3 bg-blue-500/10 border border-blue-500/30 rounded-lg">
-                          <div className="text-[9px] font-mono text-blue-400 uppercase mb-1 flex items-center gap-1">
-                            <ShieldCheck size={12} /> AI Evaluation Reasoning
-                          </div>
-                          <div className="text-xs font-sans text-blue-100/80 leading-relaxed">
-                            "{analysisResult.ai_reasoning}"
-                          </div>
-                        </div>
-                      )}
+
                     </motion.div>
                   )}
                 </motion.div>
